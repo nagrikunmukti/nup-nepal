@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (UID)
+    // Fields: id, email, displayName, role, orgUnitId, isActive, createdAt, updatedAt
+    //
+    // Collection: orgUnits
+    // Document ID: unitId
+    // Fields: id, name, level, code, parentId, createdAt
+    //
+    // Collection: members
+    // Document ID: memberId
+    // Fields: id, userId, membershipId, trackingCode, fullName, email, phone, province, district, localLevel, ward, status, applicationMode, profilePhotoUrl, identityDocumentUrl, videoUrl, qrCodeData, createdAt, updatedAt
+    //
+    // Collection: campaigns
+    // Document ID: campaignId
+    // Fields: id, title, description, goalAmount, currentAmount, status, startDate, endDate
+    //
+    // Collection: events
+    // Document ID: eventId
+    // Fields: id, title, description, startDate, location, status
+    //
+    // Collection: supporters
+    // Document ID: supporterId
+    // Fields: id, fullName, phone, province, district, localLevel, ward, supportLevel, notes, createdAt
+    //
+    // Collection: booths
+    // Document ID: boothId
+    // Fields: id, name, ward, localLevel, district, status, totalVoters
+    //
+    // Collection: grievances
+    // Document ID: grievanceId
+    // Fields: id, title, description, status, priority, reporterId, createdAt
+    //
+    // Collection: auditLogs
+    // Document ID: logId
+    // Fields: id, action, performedBy, details, timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN' ||
+          (request.auth.token.email == "nagrikunmuktiparty@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isStaff() {
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['ADMIN', 'STAFF', 'FIELD_COORDINATOR', 'BOOTH_COORDINATOR', 'FINANCE_OFFICER'];
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['id', 'email', 'displayName', 'role']) &&
+             data.id is string && data.id.size() < 128 &&
+             isValidEmail(data.email) && data.email.size() < 256 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() < 100 &&
+             data.role in ['ADMIN', 'STAFF', 'MEMBER', 'FIELD_COORDINATOR', 'BOOTH_COORDINATOR', 'FINANCE_OFFICER'];
+    }
+
+    function isValidMember(data) {
+      return hasRequiredFields(['id', 'fullName', 'status', 'applicationMode', 'trackingCode']) &&
+             data.fullName is string && data.fullName.size() > 0 && data.fullName.size() < 100 &&
+             data.trackingCode is string && data.trackingCode.size() < 50 &&
+             data.status in ['PENDING', 'VERIFIED', 'ACTIVE', 'SUSPENDED', 'TERMINATED', 'REJECTED'] &&
+             data.applicationMode in ['FORM', 'VIDEO', 'ASSISTED'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isStaff();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    (isOwner(userId) && request.resource.data.role == 'MEMBER' || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    (isOwner(userId) && request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /orgUnits/{unitId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /members/{memberId} {
+      allow read: if isStaff() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && isValidMember(request.resource.data);
+      allow update: if isStaff() && isValidMember(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /campaigns/{campaignId} {
+      allow read: if isAuthenticated();
+      allow write: if isStaff();
+    }
+
+    match /events/{eventId} {
+      allow read: if isAuthenticated();
+      allow write: if isStaff();
+    }
+
+    match /supporters/{supporterId} {
+      allow read: if isStaff();
+      allow write: if isStaff();
+    }
+
+    match /booths/{boothId} {
+      allow read: if isStaff();
+      allow write: if isStaff();
+    }
+
+    match /grievances/{grievanceId} {
+      allow read: if isStaff() || (isAuthenticated() && resource.data.reporterId == request.auth.uid);
+      allow create: if isAuthenticated();
+      allow update: if isStaff() || (isAuthenticated() && resource.data.reporterId == request.auth.uid && request.resource.data.status == resource.data.status);
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated();
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

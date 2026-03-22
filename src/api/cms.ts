@@ -1,0 +1,123 @@
+import express from 'express';
+import { authenticate, authorize, AuthRequest } from './middleware/auth';
+import { z } from 'zod';
+import { cmsAdminService } from '../services/cms-admin.service';
+import prisma from '../lib/prisma';
+
+const router = express.Router();
+
+const pageSchema = z.object({
+  id: z.string().optional(),
+  slug: z.string().min(2),
+  title: z.string().min(2),
+  content: z.string().min(10),
+  status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']),
+  seoTitle: z.string().optional(),
+  seoDescription: z.string().optional(),
+  seoKeywords: z.string().optional(),
+  language: z.enum(['en', 'ne']).optional(),
+  isSystem: z.boolean().optional(),
+});
+
+const postSchema = z.object({
+  id: z.string().optional(),
+  slug: z.string().min(2),
+  title: z.string().min(2),
+  excerpt: z.string().optional(),
+  content: z.string().min(10),
+  type: z.enum(['NEWS', 'PRESS_RELEASE', 'STATEMENT', 'SPEECH']),
+  status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']),
+  categoryId: z.string().optional(),
+  featuredImage: z.string().optional(),
+  seoTitle: z.string().optional(),
+  seoDescription: z.string().optional(),
+  language: z.enum(['en', 'ne']).optional(),
+  publishedAt: z.string().optional().transform(val => val ? new Date(val) : undefined),
+});
+
+// @route   GET /api/v1/cms/pages
+// @desc    Get all pages (Admin)
+// @access  Private (Admin/Staff)
+router.get('/pages', authenticate, authorize(['ADMIN', 'STAFF']), async (req, res) => {
+  try {
+    const pages = await prisma.cmsPage.findMany({
+      orderBy: { updatedAt: 'desc' }
+    });
+    res.json(pages);
+  } catch (error) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// @route   POST /api/v1/cms/pages
+// @desc    Upsert a page
+// @access  Private (Admin/Staff)
+router.post('/pages', authenticate, authorize(['ADMIN', 'STAFF']), async (req: AuthRequest, res) => {
+  try {
+    const data = pageSchema.parse(req.body);
+    const page = await cmsAdminService.upsertPage({ ...data, authorId: req.user?.id! });
+    res.json(page);
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: (error as any).errors });
+    }
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// @route   GET /api/v1/cms/posts
+// @desc    Get all posts (Admin)
+// @access  Private (Admin/Staff)
+router.get('/posts', authenticate, authorize(['ADMIN', 'STAFF']), async (req, res) => {
+  try {
+    const posts = await prisma.cmsPost.findMany({
+      include: { category: true },
+      orderBy: { updatedAt: 'desc' }
+    });
+    res.json(posts);
+  } catch (error) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// @route   POST /api/v1/cms/posts
+// @desc    Upsert a post
+// @access  Private (Admin/Staff)
+router.post('/posts', authenticate, authorize(['ADMIN', 'STAFF']), async (req: AuthRequest, res) => {
+  try {
+    const data = postSchema.parse(req.body);
+    const post = await cmsAdminService.upsertPost({ ...data, authorId: req.user?.id! });
+    res.json(post);
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: (error as any).errors });
+    }
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// @route   GET /api/v1/cms/categories
+// @desc    Get all categories
+// @access  Private (Admin/Staff)
+router.get('/categories', authenticate, authorize(['ADMIN', 'STAFF']), async (req, res) => {
+  try {
+    const categories = await prisma.cmsCategory.findMany();
+    res.json(categories);
+  } catch (error) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// @route   POST /api/v1/cms/categories
+// @desc    Create a category
+// @access  Private (Admin/Staff)
+router.post('/categories', authenticate, authorize(['ADMIN', 'STAFF']), async (req, res) => {
+  try {
+    const category = await cmsAdminService.createCategory(req.body);
+    res.json(category);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+export default router;

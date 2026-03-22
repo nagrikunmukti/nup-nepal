@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "System user with role and organizational unit scope.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "STAFF", "MEMBER", "FIELD_COORDINATOR", "BOOTH_COORDINATOR", "FINANCE_OFFICER"] },
+        "phoneNumber": { "type": "string" },
+        "orgUnitId": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "displayName", "role"]
+    },
+    "OrganizationUnit": {
+      "title": "Organization Unit",
+      "description": "A node in the party's hierarchical structure (e.g., Ward, District).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "level": { "type": "string", "enum": ["NATIONAL", "PROVINCE", "DISTRICT", "CONSTITUENCY", "MUNICIPALITY", "WARD", "BOOTH"] },
+        "code": { "type": "string" },
+        "parentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "level"]
+    },
+    "Member": {
+      "title": "Party Member",
+      "description": "A registered member of the party with verified identity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "membershipId": { "type": "string" },
+        "trackingCode": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "province": { "type": "string" },
+        "district": { "type": "string" },
+        "localLevel": { "type": "string" },
+        "ward": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "VERIFIED", "ACTIVE", "SUSPENDED", "TERMINATED", "REJECTED"] },
+        "applicationMode": { "type": "string", "enum": ["FORM", "VIDEO", "ASSISTED"] },
+        "profilePhotoUrl": { "type": "string" },
+        "identityDocumentUrl": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "qrCodeData": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "status", "applicationMode", "trackingCode"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "A political or fundraising campaign.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "goalAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "COMPLETED"] },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "status"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Party event or meeting.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "startDate": { "type": "string", "format": "date-time" },
+        "location": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "COMPLETED", "CANCELLED"] }
+      },
+      "required": ["id", "title", "startDate", "status"]
+    },
+    "Supporter": {
+      "title": "Supporter",
+      "description": "A potential voter or party supporter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "province": { "type": "string" },
+        "district": { "type": "string" },
+        "localLevel": { "type": "string" },
+        "ward": { "type": "integer" },
+        "supportLevel": { "type": "string", "enum": ["STRONG", "LEANING", "NEUTRAL", "UNDECIDED", "VOLUNTEER", "DONOR"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "supportLevel"]
+    },
+    "Booth": {
+      "title": "Booth",
+      "description": "A polling booth managed by the party.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "ward": { "type": "integer" },
+        "localLevel": { "type": "string" },
+        "district": { "type": "string" },
+        "status": { "type": "string", "enum": ["READY", "NEEDS_ATTENTION", "CRITICAL", "SAFE", "COMPETITIVE", "WEAK"] },
+        "totalVoters": { "type": "integer" }
+      },
+      "required": ["id", "name", "status"]
+    },
+    "Grievance": {
+      "title": "Grievance",
+      "description": "A public issue or complaint reported to the party.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED", "ESCALATED"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "reporterId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "status", "priority"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Log of system actions for accountability.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "action": { "type": "string" },
+        "performedBy": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "performedBy", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and system access."
+    },
+    "/orgUnits/{unitId}": {
+      "schema": "OrganizationUnit",
+      "description": "Party organizational structure."
+    },
+    "/members/{memberId}": {
+      "schema": "Member",
+      "description": "Party membership records."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": "Campaign",
+      "description": "Party campaigns."
+    },
+    "/events/{eventId}": {
+      "schema": "Event",
+      "description": "Party events."
+    },
+    "/supporters/{supporterId}": {
+      "schema": "Supporter",
+      "description": "Supporter CRM data."
+    },
+    "/booths/{boothId}": {
+      "schema": "Booth",
+      "description": "Polling booth management."
+    },
+    "/grievances/{grievanceId}": {
+      "schema": "Grievance",
+      "description": "Public grievances and issues."
+    },
+    "/auditLogs/{logId}": {
+      "schema": "AuditLog",
+      "description": "System audit logs."
+    }
+  }
+}
